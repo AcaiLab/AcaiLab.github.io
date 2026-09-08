@@ -10,6 +10,14 @@ const VOICE_NO_MATCH_TEXT =
   "I heard your response, but I could not match it to an answer option. Try saying option A, B, C, or D.";
 const CONFIDENCE_REQUIRED_VIDEO_SRC = appUrl("videos/confidence-required.mp4");
 const CONFIDENCE_REQUIRED_TEXT = "Choose your confidence level, then I will check your answer.";
+const ANSWER_REQUIRED_VIDEO_SRC = appUrl("videos/answer-required.mp4");
+const ANSWER_REQUIRED_TEXT = "Choose an answer first, then I will coach your reasoning.";
+const THINKING_REQUIRED_VIDEO_SRC = appUrl("videos/thinking-required.mp4");
+const THINKING_REQUIRED_TEXT = "Choose what most influenced your decision, then I will check your answer.";
+const NO_ANSWER_HEARD_VIDEO_SRC = appUrl("videos/no-answer-heard.mp4");
+const NO_ANSWER_HEARD_TEXT = "I did not hear an answer. Tap the microphone and try again.";
+const CHECK_ANSWER_REQUIRED_VIDEO_SRC = appUrl("videos/check-answer-required.mp4");
+const CHECK_ANSWER_REQUIRED_TEXT = "Check your answer first, then you can move forward.";
 const CONFIDENCE_OPTIONS = [
   {
     value: "not",
@@ -463,12 +471,12 @@ async function checkAnswer() {
   const question = currentQuestion();
   const selected = selectedIndexes();
   if (!selected.length) {
-    speak("Choose an answer first, then I will coach your reasoning.");
+    playAnswerRequiredPrompt();
     return;
   }
   const thinking = selectedThinking(question);
   if (question.thinkingPrompt && !thinking) {
-    speak("Choose what most influenced your decision, then I will check your answer.");
+    playThinkingRequiredPrompt();
     return;
   }
   const confidence = selectedConfidence();
@@ -623,7 +631,7 @@ function markOptions(result, selected) {
 
 function nextQuestion() {
   if (!state.checked) {
-    speak("Check your answer first, then you can move forward.");
+    playCheckAnswerRequiredPrompt();
     return;
   }
   if (state.index === state.questions.length - 1) {
@@ -679,39 +687,43 @@ function showResults() {
 }
 
 async function playScoreSummary() {
-  state.lastPrompt = SCORE_SUMMARY_TEXT;
-  educatorLine.textContent = SCORE_SUMMARY_TEXT;
-  if (await videoExists(SCORE_VIDEO_SRC)) {
-    state.lastVideoSrc = SCORE_VIDEO_SRC;
-    playEducatorVideo(SCORE_VIDEO_SRC, SCORE_SUMMARY_TEXT);
-    return;
-  }
-  state.lastVideoSrc = "";
-  playEducatorSpeech(SCORE_SUMMARY_TEXT);
+  await playSupplementalPrompt(SCORE_VIDEO_SRC, SCORE_SUMMARY_TEXT);
 }
 
 async function playVoiceNoMatchPrompt() {
-  state.lastPrompt = VOICE_NO_MATCH_TEXT;
-  educatorLine.textContent = VOICE_NO_MATCH_TEXT;
-  if (await videoExists(VOICE_NO_MATCH_VIDEO_SRC)) {
-    state.lastVideoSrc = VOICE_NO_MATCH_VIDEO_SRC;
-    playEducatorVideo(VOICE_NO_MATCH_VIDEO_SRC, VOICE_NO_MATCH_TEXT);
-    return;
-  }
-  state.lastVideoSrc = "";
-  playEducatorSpeech(VOICE_NO_MATCH_TEXT);
+  await playSupplementalPrompt(VOICE_NO_MATCH_VIDEO_SRC, VOICE_NO_MATCH_TEXT);
 }
 
 async function playConfidenceRequiredPrompt() {
-  state.lastPrompt = CONFIDENCE_REQUIRED_TEXT;
-  educatorLine.textContent = CONFIDENCE_REQUIRED_TEXT;
-  if (await videoExists(CONFIDENCE_REQUIRED_VIDEO_SRC)) {
-    state.lastVideoSrc = CONFIDENCE_REQUIRED_VIDEO_SRC;
-    playEducatorVideo(CONFIDENCE_REQUIRED_VIDEO_SRC, CONFIDENCE_REQUIRED_TEXT);
+  await playSupplementalPrompt(CONFIDENCE_REQUIRED_VIDEO_SRC, CONFIDENCE_REQUIRED_TEXT);
+}
+
+async function playAnswerRequiredPrompt() {
+  await playSupplementalPrompt(ANSWER_REQUIRED_VIDEO_SRC, ANSWER_REQUIRED_TEXT);
+}
+
+async function playThinkingRequiredPrompt() {
+  await playSupplementalPrompt(THINKING_REQUIRED_VIDEO_SRC, THINKING_REQUIRED_TEXT);
+}
+
+async function playNoAnswerHeardPrompt() {
+  await playSupplementalPrompt(NO_ANSWER_HEARD_VIDEO_SRC, NO_ANSWER_HEARD_TEXT);
+}
+
+async function playCheckAnswerRequiredPrompt() {
+  await playSupplementalPrompt(CHECK_ANSWER_REQUIRED_VIDEO_SRC, CHECK_ANSWER_REQUIRED_TEXT);
+}
+
+async function playSupplementalPrompt(videoSrc, text) {
+  state.lastPrompt = text;
+  educatorLine.textContent = text;
+  if (await videoExists(videoSrc)) {
+    state.lastVideoSrc = videoSrc;
+    playEducatorVideo(videoSrc, text);
     return;
   }
   state.lastVideoSrc = "";
-  playEducatorSpeech(CONFIDENCE_REQUIRED_TEXT);
+  playEducatorSpeech(text);
 }
 
 function scoreMessage(correct, total) {
@@ -914,6 +926,7 @@ async function processVoiceAnswer() {
   if (!transcript) {
     micStatus.textContent = "No answer heard";
     voiceTranscript.textContent = "I did not hear an answer. Tap the microphone and try again.";
+    playNoAnswerHeardPrompt();
     return;
   }
 
